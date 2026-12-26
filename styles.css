@@ -154,3 +154,10 @@ html[dir=rtl] .flip{transform:scaleX(-1)}
 .wsec{background:#fff;color:var(--text);border:1px solid var(--line)}
 .wnote{font-size:12px;color:var(--muted);text-align:center;line-height:1.5}
 .wl .btn.primary{background:var(--forest);color:#fff}
+/* compact dashboard hero */
+.hero.hb{padding:calc(env(safe-area-inset-top) + 30px) 18px 14px;gap:8px;border-radius:0 0 26px 26px}
+.hero.hb .bars{height:40px;gap:6px}
+.hero.hb .bars i{border-radius:6px}
+.hero.hb .big{font-size:30px;line-height:1.1}
+.hero.hb .avatar{width:40px;height:40px;font-size:16px}
+.hero.hb .bellb{top:calc(env(safe-area-inset-top) + 28px)}
