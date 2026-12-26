@@ -77,24 +77,103 @@ function stats(list) {
   const sum = (from) => list.filter(u => u.at >= from && u.cash).reduce((a, u) => a + u.cash, 0);
   return { today: sum(t0), week: sum(t0 - 6 * 864e5), month: sum(t0 - 29 * 864e5), count: list.filter(u => u.at >= t0).length, pending: list.filter(u => u.status === 'pending').length, low: list.filter(u => u.category === 'stock' && u.at >= t0 - 864e5).map(u => u.summary), repairs: list.filter(u => u.category === 'repairs' && u.status !== 'done').slice(0, 3).map(u => u.summary) };
 }
-function briefing(list, lang, name = '') {
+function briefing(list, lang, name = '', roster = []) {
   const s = stats(list);
+  const top = insights(list, roster).insights[0];
+  const extra = top ? (lang === 'ar' ? ' تنبيه مهم: ' + top.title_ar + '.' : ' Heads up: ' + top.title_en + '.') : '';
   if (!list.length) return lang === 'ar' ? 'ما في تحديثات لسا اليوم. لما فريقك يبعت تحديثات رح تسمع الملخص هون.' : 'No updates yet today. Once your team sends updates, your briefing will appear here.';
-  if (lang === 'ar') return `صباح الخير${name ? ' يا ' + name : ''}. اليوم وصلك ${s.count} تحديثات، ومبيعات مسجّلة ${s.today} دينار. ${s.low.length ? 'نقص بالمخزون: ' + s.low.slice(0, 2).join('، ') + '. ' : 'ما في نقص بالمخزون. '}${s.repairs.length ? 'صيانة مفتوحة: ' + s.repairs[0] + '. ' : ''}${s.pending ? s.pending + ' تحديثات بانتظار مراجعتك.' : 'كل التحديثات مؤكدة.'}`;
-  return `Good morning${name ? ' ' + name : ''}. You received ${s.count} updates today with JD ${s.today} in recorded sales. ${s.low.length ? 'Low stock: ' + s.low.slice(0, 2).join('; ') + '. ' : 'No stock issues. '}${s.repairs.length ? 'Open repair: ' + s.repairs[0] + '. ' : ''}${s.pending ? s.pending + ' updates waiting for your review.' : 'Everything is confirmed.'}`;
+  if (lang === 'ar') return `صباح الخير${name ? ' يا ' + name : ''}. اليوم وصلك ${s.count} تحديثات، ومبيعات مسجّلة ${s.today} دينار. ${s.low.length ? 'نقص بالمخزون: ' + s.low.slice(0, 2).join('، ') + '. ' : 'ما في نقص بالمخزون. '}${s.repairs.length ? 'صيانة مفتوحة: ' + s.repairs[0] + '. ' : ''}${s.pending ? s.pending + ' تحديثات بانتظار مراجعتك.' : 'كل التحديثات مؤكدة.'}${extra}`;
+  return `Good morning${name ? ' ' + name : ''}. You received ${s.count} updates today with JD ${s.today} in recorded sales. ${s.low.length ? 'Low stock: ' + s.low.slice(0, 2).join('; ') + '. ' : 'No stock issues. '}${s.repairs.length ? 'Open repair: ' + s.repairs[0] + '. ' : ''}${s.pending ? s.pending + ' updates waiting for your review.' : 'Everything is confirmed.'}${extra}`;
 }
-async function ask(list, q, lang) {
+
+// ---------- investigator: finds odd things in the numbers without being asked ----------
+function series7(list) {
+  const t0 = dayStart(), out = [];
+  for (let i = 6; i >= 0; i--) {
+    const a = t0 - i * 864e5, b = a + 864e5;
+    out.push({ at: a, v: list.filter(u => u.at >= a && u.at < b && u.cash).reduce((x, u) => x + u.cash, 0) });
+  }
+  return out;
+}
+function insights(list, roster = []) {
+  const t0 = dayStart(), out = [];
+  const add = (o) => out.push(o);
+  const sales = list.filter(u => u.cash > 0);
+  const todays = sales.filter(u => u.at >= t0);
+  // 1) sales today far below the usual daily total
+  const days = series7(list).slice(0, 6).map(d => d.v).filter(v => v > 0);
+  const today = todays.reduce((x, u) => x + u.cash, 0);
+  const hrNow = new Date(Date.now() + 3 * 3600e3).getUTCHours(); // Amman time; too early in the day a low total means nothing
+  if (days.length >= 2 && hrNow >= 14) {
+    const avg = days.reduce((a, b) => a + b, 0) / days.length;
+    if (today < avg * 0.7) {
+      const pct = Math.round((1 - today / avg) * 100);
+      add({ id: 'drop', kind: 'sales_drop', sev: 'high',
+        title_en: `Sales are ${pct}% below your usual day`, title_ar: `المبيعات أقل ${pct}% من يومك المعتاد`,
+        why_en: `Today JD ${Math.round(today)} vs a usual JD ${Math.round(avg)} (average of the last ${days.length} days with sales). ${todays.length ? 'Updates received today: ' + todays.length + '.' : 'No sales update has arrived today yet.'}`,
+        why_ar: `اليوم ${Math.round(today)} دينار مقابل ${Math.round(avg)} دينار بالمعتاد (متوسط آخر ${days.length} أيام فيها مبيعات). ${todays.length ? 'التحديثات اللي وصلت اليوم: ' + todays.length + '.' : 'لسا ما وصل أي تحديث مبيعات اليوم.'}` });
+    }
+  }
+  // 2) possible duplicate invoice: same person, same amount, within 24h
+  const seen = new Map();
+  for (const u of sales) {
+    const k = u.by + '|' + u.cash, prev = seen.get(k);
+    if (prev && Math.abs(prev.at - u.at) < 864e5 && !out.some(o => o.id === 'dup' + k)) {
+      add({ id: 'dup' + k, kind: 'duplicate', sev: 'medium',
+        title_en: `Possible duplicate: ${u.by} reported JD ${u.cash} twice`, title_ar: `احتمال تكرار: ${u.by} بلّغ عن ${u.cash} دينار مرتين`,
+        why_en: `Two updates from ${u.by} with the same amount within 24 hours. If it is not a repeat sale, one of them may be double counted.`,
+        why_ar: `تحديثين من ${u.by} بنفس المبلغ خلال 24 ساعة. إذا مش عملية بيع مكررة، ممكن واحد منهم انحسب مرتين.` });
+    }
+    seen.set(k, u);
+  }
+  // 3) an employee whose amounts today differ a lot from their usual
+  const byEmp = {};
+  for (const u of sales) (byEmp[u.by] ||= []).push(u);
+  for (const [name, arr] of Object.entries(byEmp)) {
+    const hist = arr.filter(u => u.at < t0), tod = arr.filter(u => u.at >= t0);
+    if (hist.length >= 3 && tod.length) {
+      const h = hist.reduce((a, u) => a + u.cash, 0) / hist.length, t = tod.reduce((a, u) => a + u.cash, 0) / tod.length;
+      if (t > h * 1.8 || t < h * 0.4) add({ id: 'emp' + name, kind: 'employee_diff', sev: 'medium',
+        title_en: `${name}'s numbers look different from usual`, title_ar: `أرقام ${name} مختلفة عن العادة`,
+        why_en: `Average entry today JD ${Math.round(t)} vs usual JD ${Math.round(h)} (${hist.length} earlier entries).`,
+        why_ar: `متوسط التحديث اليوم ${Math.round(t)} دينار مقابل ${Math.round(h)} دينار بالمعتاد (${hist.length} تحديثات سابقة).` });
+    }
+  }
+  // 4) the same stock problem keeps coming back
+  const stock = list.filter(u => u.category === 'stock' && u.at >= t0 - 2 * 864e5);
+  if (stock.length >= 2) add({ id: 'stock', kind: 'stock_repeat', sev: 'medium',
+    title_en: `${stock.length} stock warnings in 3 days`, title_ar: `${stock.length} تنبيهات مخزون بآخر 3 أيام`,
+    why_en: 'Latest: ' + stock.slice(0, 2).map(u => u.summary).join(' | '), why_ar: 'آخرها: ' + stock.slice(0, 2).map(u => u.summary).join(' | ') });
+  // 5) repair requests nobody handled for a day
+  const rep = list.filter(u => u.category === 'repairs' && u.status === 'pending' && u.at < Date.now() - 864e5);
+  if (rep.length) add({ id: 'repair', kind: 'repair_open', sev: 'medium',
+    title_en: `${rep.length} repair request${rep.length > 1 ? 's' : ''} open for over a day`, title_ar: `${rep.length} طلب صيانة مفتوح من أكتر من يوم`,
+    why_en: rep[0].summary, why_ar: rep[0].summary });
+  const order = { high: 0, medium: 1, low: 2 };
+  out.sort((a, b) => order[a.sev] - order[b.sev]);
+  const silent = roster.filter(e => !list.some(u => u.at >= t0 && u.by === e.name));
+  const byE = Object.entries(byEmp).map(([name, a]) => ({ name, total: a.filter(u => u.at >= t0 - 6 * 864e5).reduce((x, u) => x + u.cash, 0) })).filter(e => e.total > 0).sort((a, b) => b.total - a.total);
+  const byCat = {};
+  for (const u of list.filter(u => u.at >= t0 - 6 * 864e5)) byCat[u.category] = (byCat[u.category] || 0) + 1;
+  return { insights: out.slice(0, 6), silent, series: series7(list), byEmp: byE.slice(0, 5), byCat };
+}
+
+async function ask(list, q, lang, roster = []) {
+  const ins = insights(list, roster);
+  const wantsChart = /sale|مبيع|كاش|ليش|why|نازل|trend|اسبوع|أسبوع|week/i.test(q);
+  const chart = wantsChart ? ins.series : undefined;
   const ctx = JSON.stringify(list.slice(0, 60).map(u => ({ at: new Date(u.at).toISOString(), by: u.by, category: u.category, cash: u.cash, text: u.summary, status: u.status })));
-  const ai = await claude(`You are the assistant of a shop manager. Answer ONLY from the updates JSON provided. If the answer is not there, say you do not have that information. Be short (2 sentences max). Reply in ${lang === 'ar' ? 'Jordanian Arabic' : 'English'}. Currency is JD (dinar).`, `Updates:\n${ctx}\n\nQuestion: ${q}`, 300);
-  if (ai) return { answer: ai, ai: true };
+  const ai = await claude(`You are the assistant of a shop manager. Answer ONLY from the updates JSON provided. If the answer is not there, say you do not have that information. Be short (2 sentences max). Reply in ${lang === 'ar' ? 'Jordanian Arabic' : 'English'}. Currency is JD (dinar).`, `Updates:\n${ctx}\n\nAutomatic findings (the investigator):\n${JSON.stringify(ins.insights.map(i => ({ title: i.title_en, why: i.why_en })))}\n\nQuestion: ${q}`, 300);
+  if (ai) return { answer: ai, ai: true, chart };
   const s = stats(list), l = q.toLowerCase();
   let a;
   if (!list.length) a = lang === 'ar' ? 'ما في تحديثات مسجّلة لسا.' : 'There are no updates recorded yet.';
+  else if (/why|ليش|لماذا|نازل|انخفض/.test(l) && ins.insights.length) a = (lang === 'ar' ? ins.insights[0].title_ar + '. ' + ins.insights[0].why_ar : ins.insights[0].title_en + '. ' + ins.insights[0].why_en);
   else if (/sale|مبيع|كاش|كيف/.test(l)) a = lang === 'ar' ? `مبيعات اليوم ${s.today} دينار، والأسبوع ${s.week} دينار.` : `Sales today JD ${s.today}, this week JD ${s.week}.`;
   else if (/stock|low|مخزون|ناقص|نقص|شو/.test(l)) a = s.low.length ? s.low.slice(0, 3).join(' | ') : (lang === 'ar' ? 'ما في نقص مسجّل.' : 'No low stock reported.');
   else if (/repair|صيانة|fix|خربان/.test(l)) a = s.repairs.length ? s.repairs.join(' | ') : (lang === 'ar' ? 'ما في طلبات صيانة.' : 'No repair requests.');
   else a = briefing(list, lang);
-  return { answer: a, ai: false };
+  return { answer: a, ai: false, chart };
 }
 
 // ---------- WhatsApp (Twilio) ----------
@@ -267,9 +346,10 @@ export async function handle(req, s, env = {}) {
     }
     if (path === 'ask' && req.method === 'POST' && user.role === 'manager') {
       const b = await req.json();
-      return json(await ask(list, String(b.q || '').slice(0, 300), b.lang === 'ar' ? 'ar' : 'en'));
+      return json(await ask(list, String(b.q || '').slice(0, 300), b.lang === 'ar' ? 'ar' : 'en', (await s.get('roster:' + user.team, { type: 'json' })) || []));
     }
-    if (path === 'briefing' && user.role === 'manager') return json({ text: briefing(list, url.searchParams.get('lang') === 'ar' ? 'ar' : 'en', user.name) });
+    if (path === 'briefing' && user.role === 'manager') return json({ text: briefing(list, url.searchParams.get('lang') === 'ar' ? 'ar' : 'en', user.name, (await s.get('roster:' + user.team, { type: 'json' })) || []) });
+    if (path === 'insights' && user.role === 'manager') return json(insights(list, (await s.get('roster:' + user.team, { type: 'json' })) || []));
     return json({ error: 'not_found' }, 404);
   } catch (e) {
     return json({ error: 'server', message: String(e && e.message || e) }, 500);

@@ -336,4 +336,25 @@ app.addEventListener('click',function(e){if(!S.live)return;var el=e.target.close
 },true);
 setInterval(function(){if(S.live&&S.user&&!document.hidden){if(S.screen==='e_msg')loadMsgs();if(S.screen==='m_team')loadTeam();}},15000);
 
+
+/* ---- investigator on the dashboard ---- */
+Object.assign(LTX_en,{invT:'Investigator',invD:'Checked automatically from your team\u2019s updates',invOk:'All clear. Nothing unusual found.',silentT:'Haven\u2019t sent anything today',remind:'Remind',reminded:'Reminder sent',remindTxt:'Reminder: please send today\u2019s update.',byEmpT:'Sales by employee (7 days)',byCatT:'Updates this week',sevH:'Important',sevM:'Check',cat:{sales:'Sales',stock:'Stock',repairs:'Repairs',other:'Other'}});
+Object.assign(LTX_ar,{invT:'المحقق',invD:'بيفحص تحديثات فريقك لحاله',invOk:'كل شي تمام. ما لقيت شي غريب.',silentT:'ما بعتوا شي اليوم',remind:'ذكّره',reminded:'انبعت التذكير',remindTxt:'تذكير: لا تنسى تبعت تحديث اليوم.',byEmpT:'المبيعات حسب الموظف (7 أيام)',byCatT:'تحديثات هالأسبوع',sevH:'مهم',sevM:'تحقق',cat:{sales:'مبيعات',stock:'مخزون',repairs:'صيانة',other:'أخرى'}});
+S.ins=null;
+var _refresh=refresh;refresh=function(q){return _refresh(q).then(function(){if(S.user&&S.user.role==='manager'){return api('insights').then(function(r){S.ins=r;if(S.screen==='m_home')render();}).catch(function(){});}});};
+function insBlock(){var I=S.ins;if(!I)return '';var ar=S.lang==='ar';
+ var cards=(I.insights||[]).map(function(i){var hi=i.sev==='high';return '<div class="card sm" style="gap:6px;border-inline-start:5px solid '+(hi?'var(--red)':'var(--amber)')+'"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+esc(ar?i.title_ar:i.title_en)+'</b><span class="tag '+(hi?'':'amber')+'" style="'+(hi?'background:var(--red);color:#fff':'')+'">'+t(hi?'sevH':'sevM')+'</span></div><div class="muted small" style="line-height:1.6">'+esc(ar?i.why_ar:i.why_en)+'</div></div>';}).join('')||'<div class="card sm" style="flex-direction:row;align-items:center;gap:10px"><span class="circle" style="background:var(--lime);border:0;color:var(--forest)">'+ic('check')+'</span><span>'+t('invOk')+'</span></div>';
+ var silent=(I.silent||[]).length?'<div class="card sm" style="gap:10px"><b>'+t('silentT')+'</b>'+I.silent.map(function(e){return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>'+esc(e.name)+'</span><button class="pill on" style="padding:6px 14px;font-size:13px" data-act="remind" data-p="'+esc(e.phone)+'">'+t('remind')+'</button></div>';}).join('')+'</div>':'';
+ var mx=Math.max.apply(null,(I.byEmp||[]).map(function(e){return e.total;}).concat([1]));
+ var emp=(I.byEmp||[]).length?'<div class="card"><b>'+t('byEmpT')+'</b>'+I.byEmp.map(function(e){return '<div><div class="row between small" style="font-weight:500"><span>'+esc(e.name)+'</span><span class="muted">'+money(Math.round(e.total))+'</span></div><div class="track" style="margin-top:6px"><i style="width:'+Math.round(e.total/mx*100)+'%"></i></div></div>';}).join('')+'</div>':'';
+ var cats=Object.keys(I.byCat||{}).length?'<div class="card sm"><b>'+t('byCatT')+'</b><div class="chips wrap">'+Object.keys(I.byCat).map(function(k){return '<span class="pill">'+esc((t('cat')||{})[k]||k)+' · '+I.byCat[k]+'</span>';}).join('')+'</div></div>':'';
+ return '<div class="sec"><h2>'+t('invT')+'</h2></div><div class="muted small" style="margin-top:-8px">'+t('invD')+'</div>'+cards+silent+emp+cats;}
+var _mh=LV.m_home;LV.m_home=function(){var h=_mh();return h.replace('<button class="card ai" data-go="m_brief"',insBlock()+'<button class="card ai" data-go="m_brief"');};
+function chartHtml(ser){if(!ser||!ser.length)return '';var mx=Math.max.apply(null,ser.map(function(d){return d.v;}).concat([1])),dn=S.lang==='ar'?['ح','ن','ث','ر','خ','ج','س']:['S','M','T','W','T','F','S'];
+ return '<div style="display:flex;align-items:flex-end;gap:6px;height:84px;margin-top:12px">'+ser.map(function(d,i){return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%"><div style="width:100%;border-radius:5px;background:'+(i===ser.length-1?'var(--lime)':'#9fb8aa')+';height:'+Math.max(4,Math.round(d.v/mx*60))+'px"></div><span style="font-size:10px;opacity:.7">'+dn[new Date(d.at).getDay()]+'</span></div>';}).join('')+'</div>';}
+var _ask2=ask;ask=function(x){x=(x||'').trim();if(!x)return;if(!S.live)return _ask2(x);S.chat.push({x:esc(x)});S.chat.push({ai:1,x:'…'});render();var idx=S.chat.length-1;
+ api('ask',{method:'POST',body:{q:x,lang:S.lang}}).then(function(r){S.chat[idx].x=esc(r.answer)+chartHtml(r.chart);render();}).catch(function(){S.chat[idx].x=t('errNet');render();});};
+app.addEventListener('click',function(e){if(!S.live)return;var el=e.target.closest('[data-act=remind]');if(!el)return;
+ api('messages',{method:'POST',body:{to:el.dataset.p,text:t('remindTxt')}}).then(function(){el.textContent='✓ '+t('reminded');el.disabled=true;}).catch(function(){});},true);
+
 })();
