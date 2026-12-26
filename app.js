@@ -487,8 +487,8 @@ setTimeout(function(){if(S.live&&S.user&&S.user.role==='employee')loadMsgs().the
 
 /* ===== manager dashboard v4: date range, hero chart, top employees ===== */
 (function(){
-Object.assign(TX.en,{dr7:'7 days',dr30:'30 days',drY:'Year',drC:'From – To',salesR:'Sales',vsPrev:'vs previous period',tUpd:'Updates',tOpen:'Stock & repairs',attn:'Needs your attention',topEmp:'Top employees',noSalesR:'No sales in this period yet',pickD:'Choose dates',dFrom:'From',dTo:'To',dApply:'Apply',dPick:'Pick a date'});
-Object.assign(TX.ar,{dr7:'7 أيام',dr30:'30 يوم',drY:'سنة',drC:'من – إلى',salesR:'المبيعات',vsPrev:'مقارنة بالفترة السابقة',tUpd:'التحديثات',tOpen:'مخزون وصيانة',attn:'بدها انتباهك',topEmp:'أفضل الموظفين',noSalesR:'ما في مبيعات بهالفترة لسا',pickD:'حدد التواريخ',dFrom:'من',dTo:'إلى',dApply:'تطبيق',dPick:'اختر تاريخ'});
+Object.assign(TX.en,{demoT:'Dashboard looks empty?',demoD:'Load sample data (Rana, Omar, Lina) to see it full. You can remove it anytime.',demoB:'Load demo data',demoOn:'Showing demo data',demoClr:'Remove demo data',dr7:'7 days',dr30:'30 days',drY:'Year',drC:'From – To',salesR:'Sales',vsPrev:'vs previous period',tUpd:'Updates',tOpen:'Stock & repairs',attn:'Needs your attention',topEmp:'Top employees',noSalesR:'No sales in this period yet',pickD:'Choose dates',dFrom:'From',dTo:'To',dApply:'Apply',dPick:'Pick a date'});
+Object.assign(TX.ar,{demoT:'اللوحة فاضية؟',demoD:'حمّل بيانات تجريبية (رنا، عمر، لينا) لتشوفها معبّاية. بتقدر تشيلها بأي وقت.',demoB:'حمّل بيانات تجريبية',demoOn:'عم نعرض بيانات تجريبية',demoClr:'شيل البيانات التجريبية',dr7:'7 أيام',dr30:'30 يوم',drY:'سنة',drC:'من – إلى',salesR:'المبيعات',vsPrev:'مقارنة بالفترة السابقة',tUpd:'التحديثات',tOpen:'مخزون وصيانة',attn:'بدها انتباهك',topEmp:'أفضل الموظفين',noSalesR:'ما في مبيعات بهالفترة لسا',pickD:'حدد التواريخ',dFrom:'من',dTo:'إلى',dApply:'تطبيق',dPick:'اختر تاريخ'});
 var DAY=864e5;
 function d0(ts){var d=new Date(ts);d.setHours(0,0,0,0);return d.getTime();}
 function fmt(ts,y){try{return new Intl.DateTimeFormat(S.lang==='ar'?'ar-u-nu-latn':'en-GB',y?{day:'numeric',month:'short',year:'numeric'}:{day:'numeric',month:'short'}).format(new Date(ts));}catch(e){return new Date(ts).toDateString();}}
@@ -529,7 +529,10 @@ function dash(){
  var hero='<div class="hero hb">'+bell()+'<div class="row"><div class="avatar">'+esc((S.user.name||'?').charAt(0).toUpperCase())+'</div><div class="grow"><div class="h-greet">'+t('gm')+', '+esc(S.user.name)+'</div><div class="muted small">'+inR(all,d0(Date.now()),d0(Date.now())+DAY).length+t('updCount')+'</div></div></div>'+
   '<div><div class="muted small">'+t('salesR')+' · '+fmt(R.a)+' – '+fmt(R.b-DAY)+'</div><div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="big">'+money(Math.round(sc))+'</span>'+(pct!==null?'<span style="font-size:14px;font-weight:700;color:'+(pct>=0?'var(--lime)':'#ff9d96')+'">'+(pct>=0?'▲ ':'▼ ')+Math.abs(pct)+'%</span>':'')+'</div>'+(pct!==null?'<div class="muted" style="font-size:12px">'+t('vsPrev')+'</div>':'')+'</div>'+
   '<div style="display:flex;gap:'+(se.days>14?3:6)+'px;align-items:flex-end;height:'+(se.days<=7?'104':'90')+'px">'+bars+'</div>'+lbl+'</div>';
- return hero+'<div class="scroll fade">'+chips+tiles+attn+emp+((all).length?'':teamCard())+call+brief+'<div class="sec"><h2>'+t('latest')+'</h2><button class="link" data-go="m_act">'+t('seeall')+'</button></div>'+up+'</div>'+tabs(LMT,'m_home')+calHtml();}
+ var hasDemo=all.some(function(u){return u.demo;});
+ var demoCard=all.length?'':'<div class="card" style="gap:10px"><b>'+t('demoT')+'</b><span class="muted small" style="line-height:1.6">'+t('demoD')+'</span><button class="btn primary" data-act="demoload" style="padding:13px">'+t('demoB')+'</button></div>';
+ var demoNote=hasDemo?'<div class="row between muted small"><span>'+t('demoOn')+'</span><button class="link" data-act="democlear" style="font-size:13px;text-decoration:underline">'+t('demoClr')+'</button></div>':'';
+ return hero+'<div class="scroll fade">'+demoCard+chips+demoNote+tiles+attn+emp+((all).length?'':teamCard())+call+brief+'<div class="sec"><h2>'+t('latest')+'</h2><button class="link" data-go="m_act">'+t('seeall')+'</button></div>'+up+'</div>'+tabs(LMT,'m_home')+calHtml();}
 LV.m_home=V.m_home=function(){if(!S.user)return _V.m_home();return dash();};
 S.rng=S.rng||7;
 app.addEventListener('click',function(e){var el=e.target.closest('[data-act]');if(!el)return;var a=el.dataset.act,C=S.cal;
@@ -538,6 +541,7 @@ app.addEventListener('click',function(e){var el=e.target.closest('[data-act]');i
  else if(a==='ccal'){S.cal=null;render();}
  else if(a==='cmv'&&C){var m=C.m+(+el.dataset.d);C.y+=Math.floor(m/12);C.m=((m%12)+12)%12;render();}
  else if(a==='cday'&&C){var ts=+el.dataset.t;if(!C.a||C.b){C.a=ts;C.b=null;}else if(ts<C.a){C.b=C.a;C.a=ts;}else C.b=ts;render();}
+ else if(a==='demoload'||a==='democlear'){var bt=el;bt.classList.add('disabled');api('demo',{method:'POST',body:a==='democlear'?{clear:true}:{}}).then(function(){return refresh(false);}).catch(function(){bt.classList.remove('disabled');});}
  else if(a==='capply'&&C&&C.a){S.rng='c';S.rf=C.a;S.rt=C.b||C.a;S.cal=null;render();}
 },true);
 })();

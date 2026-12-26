@@ -236,6 +236,25 @@ async function sendWhatsApp(phone, text) {
   } catch { return false; }
 }
 
+
+// ---------- demo data (manager can load / clear sample updates) ----------
+function demoData() {
+  const base0 = dayStart(), now = Date.now(), out = [];
+  const people = [['Rana', 230], ['Omar', 150], ['Lina', 85]];
+  const mk = (d, h, by, over) => ({ id: rid(8), at: Math.min(base0 - d * 864e5 + h * 36e5, now - (out.length + 1) * 6e4), by, byRole: 'employee', source: out.length % 3 === 0 ? 'voice' : 'text', status: 'confirmed', demo: true, ...over });
+  for (let d = 13; d >= 0; d--) {
+    people.forEach(([by, avg], i) => {
+      const wobble = 0.8 + (((d * 7 + i * 3) % 9) / 20);
+      const cash = Math.round(avg * wobble * (d === 0 ? 0.55 : 1) / 5) * 5;
+      const ar = (d + i) % 2 === 1;
+      out.push(mk(d, 11 + i * 3, by, { category: 'sales', cash, title_en: 'Sales', title_ar: 'مبيعات', summary: ar ? 'بعت قهوة وحليب' : 'Sold coffee and milk' }));
+    });
+  }
+  out.push(mk(0, 15, 'Omar', { category: 'stock', cash: null, title_en: 'Low stock', title_ar: 'نقص مخزون', summary: 'الحليب قرّب يخلص، ضل 6 علب بس' }));
+  out.push(mk(1, 17, 'Lina', { category: 'repairs', cash: null, status: 'pending', title_en: 'Repair request', title_ar: 'طلب صيانة', summary: 'The small fridge is noisy and needs a technician' }));
+  return out.sort((a, b) => b.at - a.at);
+}
+
 // ---------- router ----------
 export async function handle(req, s, env = {}) {
   ENV = env;
@@ -329,6 +348,13 @@ export async function handle(req, s, env = {}) {
       return json({ messages: mine });
     }
     if (path === 'me') return json({ user });
+    if (path === 'demo' && req.method === 'POST' && user.role === 'manager') {
+      const b = await req.json().catch(() => ({}));
+      const keep = list.filter(u => !u.demo);
+      const next = b.clear ? keep : [...demoData(), ...keep].sort((x, y) => y.at - x.at).slice(0, 500);
+      await s.setJSON('upd:' + user.team, next);
+      return json({ ok: true, count: next.length });
+    }
     if (path === 'updates' && req.method === 'GET') {
       const mine = user.role === 'manager' ? list : list.filter(u => u.by === user.name);
       return json({ updates: mine, stats: user.role === 'manager' ? stats(list) : undefined });
