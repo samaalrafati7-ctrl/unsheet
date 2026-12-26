@@ -15,7 +15,7 @@ function ic(n,c){return '<svg class="icon '+(c||'')+'" viewBox="0 0 24 24">'+IC[
 
 var TX={
 en:{
- tag:'Run your business without spreadsheets',pick:'Who is signing in?',mgr:'Manager',mgrd:'See the dashboard, ask the AI, get a briefing',emp:'Employee',empd:'Send updates by voice or text',
+ f1:'Understands voice',f1d:'Jordanian Arabic voice notes',f2:'Investigates',f2d:'Finds the problem by itself',f3:'Calls you',f3d:'When it really matters',tag:'Run your business without spreadsheets',pick:'Who is signing in?',mgr:'Manager',mgrd:'See the dashboard, ask the AI, get a briefing',emp:'Employee',empd:'Send updates by voice or text',
  demo:'Demo app. Transcription, AI, WhatsApp, SMS codes and calls are simulated. No real data is collected.',
  signin:'Sign in',phone:'Your phone number',phoneHint:'Demo: enter any number',send:'Send code',simcode:'Simulated code. Type any 6 digits.',
  verify:'Verify code',verifyD:'We "sent" a code to your phone (simulated)',vbtn:'Verify and continue',resend:'Resend in 0:30',
@@ -44,7 +44,7 @@ en:{
  sug:['How were sales today?','What is low in stock?','Any repairs?']
 },
 ar:{
- tag:'شغّل شغلك بدون جداول إكسل',pick:'مين عم يسجّل دخول؟',mgr:'مدير',mgrd:'شوف اللوحة، اسأل الذكاء الاصطناعي، واسمع الملخص',emp:'موظف',empd:'ابعت تحديثاتك بصوتك أو بالكتابة',
+ f1:'بيفهم صوتك',f1d:'ملاحظات صوتية باللهجة الأردنية',f2:'بيحقّق لحاله',f2d:'بيلاقي المشكلة قبلك',f3:'بيتصل فيك',f3d:'بس لما يكون الموضوع مهم',tag:'شغّل شغلك بدون جداول إكسل',pick:'مين عم يسجّل دخول؟',mgr:'مدير',mgrd:'شوف اللوحة، اسأل الذكاء الاصطناعي، واسمع الملخص',emp:'موظف',empd:'ابعت تحديثاتك بصوتك أو بالكتابة',
  demo:'نسخة تجريبية. التفريغ والذكاء الاصطناعي والواتساب ورمز الدخول والمكالمات كلها محاكاة. ما بنجمع أي بيانات حقيقية.',
  signin:'تسجيل الدخول',phone:'رقم تلفونك',phoneHint:'تجريبي: اكتب أي رقم',send:'ابعت الرمز',simcode:'رمز تجريبي. اكتب أي 6 أرقام.',
  verify:'تأكيد الرمز',verifyD:'"بعتنا" رمز لتلفونك (محاكاة)',vbtn:'تأكيد وكمّل',resend:'إعادة الإرسال بعد 0:30',
@@ -95,10 +95,9 @@ function backHdr(title,to){return '<div class="back"><button class="circle" data
 function langBtn(){return '<button class="lang" data-act="lang">'+(S.lang==='en'?'العربية':'English')+'</button>';}
 
 var V={
-welcome:function(){return '<div class="scroll dark fade" style="padding-top:56px"><div class="row between"><div class="logo">Un<em>sheet</em></div>'+langBtn()+'</div><div class="muted" style="font-size:16px">'+t('tag')+'</div><div class="spacer"></div><h2>'+t('pick')+'</h2>'+
- '<button class="card dk role" data-act="role" data-r="manager"><span class="badge" style="background:var(--elev);color:var(--lime)">'+ic('chart')+'</span><span><b>'+t('mgr')+'</b><span class="muted small">'+t('mgrd')+'</span></span></button>'+
- '<button class="card dk role" data-act="role" data-r="employee"><span class="badge" style="background:var(--elev);color:var(--lime)">'+ic('store')+'</span><span><b>'+t('emp')+'</b><span class="muted small">'+t('empd')+'</span></span></button>'+
- '<div class="card dk sm"><span class="muted small">'+t('demo')+'</span></div></div>';},
+welcome:function(){function f(n,a,b){return '<div class="wcard"><span class="wic">'+ic(n)+'</span><span><b>'+t(a)+'</b><span class="small">'+t(b)+'</span></span></div>';}
+return '<div class="scroll wl fade"><div class="hero"><div class="row between"><div class="logo">Un<em>sheet</em></div>'+langBtn()+'</div><h2 class="wh">'+t('tag')+'</h2></div><div class="wbody">'+f('mic','f1','f1d')+f('spark','f2','f2d')+f('phone','f3','f3d')+'<div class="spacer"></div><div class="wq">'+t('pick')+'</div>'+
+ '<button class="btn primary" data-act="role" data-r="manager">'+t('mgr')+'</button><button class="btn wsec" data-act="role" data-r="employee">'+t('emp')+'</button><div class="wnote">'+t('demo')+'</div></div></div>';},
 signin:function(){return '<div class="scroll fade" style="padding-top:56px">'+backHdr(t('signin')+' · '+t(S.pendingRole==='manager'?'mgr':'emp'),'welcome')+'<div class="spacer" style="flex:.3"></div><label class="muted">'+t('phone')+'</label><div class="field-in"><span>+962</span><input type="tel" inputmode="numeric" placeholder="7X XXX XXXX" id="ph"></div><div class="muted small">'+t('phoneHint')+'</div><div class="note">'+t('simcode')+'</div><div class="spacer"></div><button class="btn primary" data-go="verify">'+t('send')+'</button></div>';},
 verify:function(){var b='';for(var i=0;i<6;i++)b+='<input maxlength="1" inputmode="numeric" class="cd">';return '<div class="scroll fade" style="padding-top:56px">'+backHdr(t('verify'),'signin')+'<div class="muted">'+t('verifyD')+'</div><div class="spacer" style="flex:.3"></div><div class="codes">'+b+'</div><div class="muted small" style="text-align:center">'+t('resend')+'</div><div class="note">'+t('simcode')+'</div><div class="spacer"></div><button class="btn primary" data-act="login">'+t('vbtn')+'</button></div>';},
 
