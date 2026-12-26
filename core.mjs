@@ -5,6 +5,7 @@
 //   ANTHROPIC_MODEL    -> default claude-haiku-5-5
 //   OPENAI_API_KEY     -> transcribes WhatsApp voice notes (otherwise voice notes get a "please send text" reply)
 //   TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN -> needed to download WhatsApp voice notes from Twilio
+//   TWILIO_WHATSAPP_FROM -> (optional) sender like whatsapp:+14155238886; with the two vars above, manager messages are also sent on WhatsApp
 //   WEBHOOK_SECRET     -> if set, the WhatsApp webhook URL must end with ?key=<secret>
 let ENV = {};
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
@@ -136,6 +137,26 @@ async function whatsapp(req, s, url) {
   return twiml(`تم ✅ وصل للمدير: ${u.title_ar}${u.cash ? ' · ' + u.cash + ' دينار' : ''}\nReceived ✅ ${u.title_en}`);
 }
 
+// ---------- team roster + messages ----------
+async function upsertRoster(s, team, name, phone) {
+  const r = (await s.get('roster:' + team, { type: 'json' })) || [];
+  const i = r.findIndex(x => x.phone === phone);
+  if (i >= 0) r[i].name = name || r[i].name; else r.push({ name, phone, at: Date.now() });
+  await s.setJSON('roster:' + team, r);
+}
+async function sendWhatsApp(phone, text) {
+  const { TWILIO_ACCOUNT_SID: sid, TWILIO_AUTH_TOKEN: tok, TWILIO_WHATSAPP_FROM: from } = ENV;
+  if (!sid || !tok || !from) return false;
+  try {
+    const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+      method: 'POST',
+      headers: { authorization: 'Basic ' + btoa(sid + ':' + tok), 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ From: from.startsWith('whatsapp:') ? from : 'whatsapp:' + from, To: 'whatsapp:+' + phone, Body: text })
+    });
+    return r.ok;
+  } catch { return false; }
+}
+
 // ---------- router ----------
 export async function handle(req, s, env = {}) {
   ENV = env;
@@ -150,15 +171,27 @@ export async function handle(req, s, env = {}) {
       const name = String(b.name || '').trim().slice(0, 60), phone = normPhone(b.phone), role = b.role === 'manager' ? 'manager' : 'employee';
       if (!name || phone.length < 10) return json({ error: 'bad_input' }, 400);
       let team = String(b.team || '').trim().toLowerCase();
+      if (!team) {
+        // no code typed: reuse the team this phone already belongs to, or the manager's invite
+        const t0 = await s.get('phone:' + phone, { type: 'json' });
+        const u0 = t0 && (await s.get('user:' + t0, { type: 'json' }));
+        if (u0 && u0.role === role) team = u0.team;
+        else if (role === 'employee') {
+          const inv = await s.get('invite:' + phone, { type: 'json' });
+          if (!inv) return json({ error: 'not_invited' }, 404);
+          team = inv.team;
+        }
+      }
       if (role === 'manager' && !team) { team = rid(5); await s.setJSON('team:' + team, { code: team, owner: phone, at: Date.now() }); }
       else if (!(await s.get('team:' + team, { type: 'json' }))) return json({ error: 'team_not_found' }, 404);
       let token = await s.get('phone:' + phone, { type: 'json' });
       const existing = token && (await s.get('user:' + token, { type: 'json' }));
-      if (existing && existing.team !== team) token = null;
+      if (existing && (existing.team !== team || existing.role !== role)) token = null;
       if (!token) token = rid(24);
       const user = { name, phone, role, team, at: Date.now() };
       await s.setJSON('user:' + token, user);
       await s.setJSON('phone:' + phone, token);
+      if (role === 'employee') await upsertRoster(s, team, name, phone);
       return json({ token, user });
     }
 
@@ -167,6 +200,55 @@ export async function handle(req, s, env = {}) {
     if (!user) return json({ error: 'unauthorized' }, 401);
     const list = (await s.get('upd:' + user.team, { type: 'json' })) || [];
 
+    if (path === 'employees' && user.role === 'manager') {
+      const roster = (await s.get('roster:' + user.team, { type: 'json' })) || [];
+      if (req.method === 'POST') {
+        const b = await req.json();
+        const name = String(b.name || '').trim().slice(0, 60), phone = normPhone(b.phone);
+        if (!name || phone.length < 10) return json({ error: 'bad_input' }, 400);
+        await upsertRoster(s, user.team, name, phone);
+        await s.setJSON('invite:' + phone, { team: user.team, name });
+      }
+      const r2 = (await s.get('roster:' + user.team, { type: 'json' })) || roster;
+      const out = [];
+      for (const e of r2) {
+        const tk = await s.get('phone:' + e.phone, { type: 'json' });
+        const u = tk && (await s.get('user:' + tk, { type: 'json' }));
+        out.push({ ...e, joined: !!(u && u.team === user.team && u.role === 'employee') });
+      }
+      return json({ employees: out });
+    }
+    if (path === 'employees/remove' && req.method === 'POST' && user.role === 'manager') {
+      const phone = normPhone((await req.json()).phone);
+      const roster = (await s.get('roster:' + user.team, { type: 'json' })) || [];
+      await s.setJSON('roster:' + user.team, roster.filter(e => e.phone !== phone));
+      const inv = await s.get('invite:' + phone, { type: 'json' });
+      if (inv && inv.team === user.team) await s.setJSON('invite:' + phone, null);
+      const tk = await s.get('phone:' + phone, { type: 'json' });
+      const eu = tk && (await s.get('user:' + tk, { type: 'json' }));
+      if (eu && eu.team === user.team && eu.role === 'employee') { await s.setJSON('user:' + tk, null); await s.setJSON('phone:' + phone, null); }
+      return json({ ok: true });
+    }
+    if (path === 'messages') {
+      const all = (await s.get('msg:' + user.team, { type: 'json' })) || [];
+      if (req.method === 'POST' && user.role === 'manager') {
+        const b = await req.json();
+        const text = String(b.text || '').trim().slice(0, 500);
+        if (!text) return json({ error: 'empty' }, 400);
+        const roster = (await s.get('roster:' + user.team, { type: 'json' })) || [];
+        const to = b.to === 'all' ? 'all' : normPhone(b.to);
+        const targets = to === 'all' ? roster : roster.filter(e => e.phone === to);
+        if (!targets.length) return json({ error: 'no_recipient' }, 400);
+        const m = { id: rid(8), to, toName: to === 'all' ? null : targets[0].name, from: user.name, text, at: Date.now() };
+        all.unshift(m);
+        await s.setJSON('msg:' + user.team, all.slice(0, 200));
+        let wa = 0;
+        for (const e of targets) if (await sendWhatsApp(e.phone, `${user.name}: ${text}`)) wa++;
+        return json({ message: m, whatsapp: wa });
+      }
+      const mine = user.role === 'manager' ? all : all.filter(m => m.to === 'all' || m.to === user.phone);
+      return json({ messages: mine });
+    }
     if (path === 'me') return json({ user });
     if (path === 'updates' && req.method === 'GET') {
       const mine = user.role === 'manager' ? list : list.filter(u => u.by === user.name);

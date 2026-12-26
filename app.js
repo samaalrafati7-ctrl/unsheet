@@ -212,7 +212,7 @@ var LV={
 signin:function(){var mg=S.pendingRole==='manager';return '<div class="scroll fade" style="padding-top:56px">'+backHdr(t('signin')+' · '+t(mg?'mgr':'emp'),'welcome')+'<div class="note">'+t('demo')+'</div>'+
  '<label class="muted">'+t('lname')+'</label><div class="field-in" style="direction:inherit"><input id="ln" placeholder="'+t('lname')+'" autocomplete="name" style="letter-spacing:0"></div>'+
  '<label class="muted">'+t('phone')+'</label><div class="field-in"><span>+962</span><input id="ph" type="tel" inputmode="numeric" placeholder="7X XXX XXXX" autocomplete="tel"></div>'+
- '<label class="muted">'+(mg?t('lteamM'):t('lteam'))+'</label><div class="field-in" style="direction:inherit"><input id="lt" placeholder="'+(mg?'':t('lteamPh'))+'" autocapitalize="none" style="letter-spacing:2px"></div>'+
+ '<label class="muted">'+(mg?t('lteamM'):t('lteamE'))+'</label><div class="field-in" style="direction:inherit"><input id="lt" placeholder="'+(mg?'':t('lteamEPh'))+'" autocapitalize="none" style="letter-spacing:2px"></div>'+
  (S.err?'<div style="color:var(--red);font-size:14px;font-weight:600">'+S.err+'</div>':'')+'<div class="spacer"></div><button class="btn primary '+(S.busy?'disabled':'')+'" data-act="lsignin">'+t('enter')+'</button></div>';},
 m_home:function(){var st=S.data.stats||{today:0,week:0,month:0,count:0},v=[st.today,st.week,st.month][S.period],bars=dayBars(),mx=Math.max.apply(null,bars.map(function(b){return b.v;}).concat([1]));
  var pills=[0,1,2].map(function(i){return '<button class="pill '+(S.period===i?'on':'')+'" data-act="period" data-i="'+i+'">'+t(['today','week','month'][i])+'</button>';}).join('');
@@ -271,7 +271,7 @@ app.addEventListener('input',function(e){if(e.target.id==='tr'||e.target.id==='t
 app.addEventListener('click',function(e){if(!S.live)return;var el=e.target.closest('[data-act]');if(!el)return;var a=el.dataset.act;
  if(a==='lsignin'){if(S.busy)return;var role=S.pendingRole,b={name:(document.getElementById('ln').value||'').trim(),phone:document.getElementById('ph').value,team:(document.getElementById('lt').value||'').trim(),role:role};
   S.busy=true;S.err='';render();
-  api('login',{method:'POST',body:b}).then(function(r){S.token=r.token;S.user=r.user;S.role=r.user.role;S.busy=false;save();return refresh(true).then(function(){go(S.role==='manager'?'m_home':'e_home');});}).catch(function(x){S.busy=false;S.err=x&&x.error==='team_not_found'?t('errTeam'):(x&&x.error==='bad_input'?t('errBad'):t('errNet'));render();});}
+  api('login',{method:'POST',body:b}).then(function(r){S.token=r.token;S.user=r.user;S.role=r.user.role;S.busy=false;save();return refresh(true).then(function(){go(S.role==='manager'?'m_home':'e_home');});}).catch(function(x){S.busy=false;S.err=x&&x.error==='not_invited'?t('errNotInv'):x&&x.error==='team_not_found'?t('errTeam'):(x&&x.error==='bad_input'?t('errBad'):t('errNet'));render();});}
  else if(a==='togrec'){if(S.recording){stopRec();render();}else startRec();}
  else if(a==='torev'){if(!S.transcript.trim())return;stopRec();go('e_rev');}
  else if(a==='lsend'){var ta=document.getElementById('tr2');var txt=(ta?ta.value:S.transcript).trim();if(!txt||S.busy)return;S.busy=true;S.err='';render();
@@ -283,5 +283,57 @@ var _ask=ask;ask=function(x){x=(x||'').trim();if(!x)return;if(!S.live)return _as
  api('ask',{method:'POST',body:{q:x,lang:S.lang}}).then(function(r){S.chat[idx].x=esc(r.answer);render();}).catch(function(){S.chat[idx].x=t('errNet');render();});};
 setInterval(function(){if(S.live&&S.token&&S.user&&!document.hidden)refresh(true);},15000);
 fetch('/api/health').then(function(r){return r.ok?r.json():Promise.reject();}).then(function(h){S.live=!!h&&h.ok===true;if(S.live){Object.assign(TX.en,LTX_en);Object.assign(TX.ar,LTX_ar);}if(S.live&&S.token&&S.user){S.role=S.user.role;return refresh(true).then(function(){S.screen=S.user.role==='manager'?'m_home':'e_home';render();});}render();}).catch(function(){});
+
+
+/* ---- team management + messages ---- */
+IC.users='<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14.2c2.2.7 3.5 2.6 3.5 5.8"/>';
+IC.msg='<path d="M21 12a8 8 0 01-11.6 7.1L3 20.5l1.5-5.2A8 8 0 1121 12z"/>';
+var X_en={tTeam:'Team',tInbox:'Inbox',lteamE:'Team code (optional)',lteamEPh:'Only if your manager gave you one',errNotInv:'This number is not registered yet. Ask your manager to add you, or enter the team code.',
+ addEmp:'Add an employee',empName:'Employee name',empPhone:'Employee phone',addBtn:'Add',noEmp:'No employees yet',noEmpD:'Add your employees by name and phone number. They sign in with just their name and number, no code needed.',
+ joined:'Signed in',invited:'Added, not signed in yet',msgBtn:'Message',msgAll:'Message everyone',msgTitle:'New message',msgTo:'To',allTeam:'Everyone in the team',msgPh:'Write your message…',sendMsg:'Send',msgSent:'Message sent',
+ waNote:'The message shows in the employee\u2019s Inbox in Unsheet. Use the WhatsApp button to also send it from your own WhatsApp.',waOpen:'Send on WhatsApp',removeE:'Remove',sentMsgs:'Sent messages',noMsg:'No messages yet',noMsgD:'Messages from your manager will show here.',from:'From',toL:'To',addedOk:'Employee added ✓',errAdd:'Enter a name and a valid phone number.',errMsg:'Could not send. Try again.',confirmRm:'Remove this employee? They will be signed out.'};
+var X_ar={tTeam:'الفريق',tInbox:'الرسائل',lteamE:'رمز الفريق (اختياري)',lteamEPh:'بس إذا مديرك أعطاك رمز',errNotInv:'هاد الرقم مش مسجّل لسا. اطلب من مديرك يضيفك، أو اكتب رمز الفريق.',
+ addEmp:'أضف موظف',empName:'اسم الموظف',empPhone:'رقم الموظف',addBtn:'أضف',noEmp:'ما في موظفين لسا',noEmpD:'أضف موظفينك بالاسم ورقم التلفون. بيدخلوا بالاسم والرقم بس، بدون رمز.',
+ joined:'دخل التطبيق',invited:'مضاف، ما دخل لسا',msgBtn:'ابعتله رسالة',msgAll:'رسالة للكل',msgTitle:'رسالة جديدة',msgTo:'إلى',allTeam:'كل الفريق',msgPh:'اكتب رسالتك…',sendMsg:'ابعت',msgSent:'انبعتت الرسالة',
+ waNote:'الرسالة بتظهر عند الموظف بصندوق الرسائل داخل Unsheet. استخدم زر واتساب عشان تبعتها كمان من واتساب تبعك.',waOpen:'ابعت عالواتساب',removeE:'شيل',sentMsgs:'الرسائل المرسلة',noMsg:'ما في رسائل لسا',noMsgD:'رسائل مديرك رح تظهر هون.',from:'من',toL:'إلى',addedOk:'انضاف الموظف ✓',errAdd:'اكتب الاسم ورقم تلفون صحيح.',errMsg:'ما انبعتت. جرّب مرة ثانية.',confirmRm:'تشيل هالموظف؟ رح يتسجّل خروجه.'};
+Object.assign(LTX_en,X_en);Object.assign(LTX_ar,X_ar);
+var LMT=[['m_home','home','home'],['m_act','list','activity'],['m_ask','spark','ask'],['m_team','users','tTeam'],['m_pro','user','profile']];
+var LET=[['e_home','home','home'],['e_msg','msg','tInbox'],['e_upd','list','myupd'],['e_pro','user','profile']];
+var _tabs=tabs;tabs=function(items,cur){if(S.live){if(items===MT)items=LMT;else if(items===ET)items=LET;}return _tabs(items,cur);};
+S.emps=[];S.msgs=[];S.msgTo='all';S.msgDraft='';
+function tm(at){try{return new Date(at).toLocaleString(S.lang==='ar'?'ar-JO':'en-GB',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'});}catch(e){return '';}}
+function loadTeam(){return Promise.all([api('employees'),api('messages')]).then(function(r){S.emps=r[0].employees||[];S.msgs=r[1].messages||[];if(S.screen==='m_team')render();}).catch(function(){});}
+function loadMsgs(){return api('messages').then(function(r){S.msgs=r.messages||[];if(S.screen==='e_msg')render();}).catch(function(){});}
+function msgCard(m,mgr){var who=mgr?(t('toL')+': '+esc(m.to==='all'?t('allTeam'):m.toName||m.to)):(t('from')+': '+esc(m.from));
+ return '<div class="card sm"><div class="muted small" style="display:flex;justify-content:space-between"><span>'+who+'</span><span>'+esc(tm(m.at))+'</span></div><div style="font-size:16px;line-height:1.7">'+esc(m.text)+'</div></div>';}
+V.m_team=function(){
+ var list=(S.emps||[]).map(function(e){return '<div class="card sm" style="gap:10px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+esc(e.name)+'</b><span class="tag '+(e.joined?'mint':'amber')+'">'+t(e.joined?'joined':'invited')+'</span></div><div class="muted small" dir="ltr" style="text-align:start">+'+esc(e.phone)+'</div>'+
+  '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pill on" data-act="msgto" data-p="'+esc(e.phone)+'">'+t('msgBtn')+'</button><a class="pill" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/'+esc(e.phone)+'">WhatsApp</a><button class="pill" data-act="rmemp" data-p="'+esc(e.phone)+'">'+t('removeE')+'</button></div></div>';}).join('')||
+  '<div class="card sm" style="align-items:center;text-align:center;padding:24px"><b>'+t('noEmp')+'</b><span class="muted small">'+t('noEmpD')+'</span></div>';
+ var sent=(S.msgs||[]).slice(0,5).map(function(m){return msgCard(m,true);}).join('');
+ return '<div class="scroll fade" style="padding-top:56px"><h1>'+t('tTeam')+'</h1>'+
+  '<div class="card sm" style="gap:10px"><b>'+t('addEmp')+'</b><div class="field-in" style="direction:inherit"><input id="en" placeholder="'+t('empName')+'" style="letter-spacing:0"></div><div class="field-in"><span>+962</span><input id="ep" type="tel" inputmode="numeric" placeholder="7X XXX XXXX"></div>'+
+  (S.err?'<div style="color:var(--red);font-size:14px;font-weight:600">'+S.err+'</div>':'')+'<button class="btn primary" data-act="addemp">'+t('addBtn')+'</button></div>'+
+  ((S.emps||[]).length?'<button class="btn secondary" data-act="msgto" data-p="all">'+ic('msg')+t('msgAll')+'</button>':'')+list+
+  (sent?'<div class="sec"><h2>'+t('sentMsgs')+'</h2></div>'+sent:'')+'</div>'+tabs(MT,'m_team');};
+V.m_msg=function(){var e=(S.emps||[]).filter(function(x){return x.phone===S.msgTo;})[0],to=S.msgTo==='all'?t('allTeam'):(e?e.name:S.msgTo);
+ return '<div class="scroll fade" style="padding-top:56px">'+backHdr(t('msgTitle'),'m_team')+'<div class="muted">'+t('msgTo')+': <b style="color:var(--text,inherit)">'+esc(to)+'</b></div>'+
+  '<textarea id="mt" rows="6" placeholder="'+t('msgPh')+'" style="width:100%;border:1px solid var(--line);border-radius:18px;padding:14px 16px;font:inherit;font-size:17px;line-height:1.7;resize:vertical;outline:0;background:#fff">'+esc(S.msgDraft)+'</textarea>'+
+  '<div class="note">'+t('waNote')+'</div>'+(S.err?'<div style="color:var(--red);font-weight:600">'+S.err+'</div>':'')+'<div class="spacer"></div>'+
+  '<button class="btn primary '+(S.busy?'disabled':'')+'" data-act="sendmsg">'+ic('send')+t('sendMsg')+'</button>'+(S.msgTo!=='all'?'<button class="btn secondary" data-act="msgwa">'+t('waOpen')+'</button>':'')+'</div>';};
+V.e_msg=function(){var l=(S.msgs||[]).map(function(m){return msgCard(m,false);}).join('')||'<div class="card sm" style="align-items:center;text-align:center;padding:24px"><span class="circle" style="background:var(--soft);border:0;color:var(--muted)">'+ic('inbox')+'</span><b>'+t('noMsg')+'</b><span class="muted small">'+t('noMsgD')+'</span></div>';
+ return '<div class="scroll fade" style="padding-top:56px"><h1>'+t('tInbox')+'</h1>'+l+'</div>'+tabs(ET,'e_msg');};
+var _go2=go;go=function(s){if(S.live){S.err=(s==='m_team'||s==='m_msg')?'':S.err;if(s==='m_team')loadTeam();if(s==='e_msg'||s==='e_home')loadMsgs();}_go2(s);};
+function flash(m){S.toast=m;render();setTimeout(function(){S.toast='';var x=app.querySelector('.toast');if(x)x.remove();},3000);}
+app.addEventListener('click',function(e){if(!S.live)return;var el=e.target.closest('[data-act]');if(!el)return;var a=el.dataset.act;
+ if(a==='addemp'){var n=(document.getElementById('en').value||'').trim(),p=document.getElementById('ep').value;S.err='';
+  api('employees',{method:'POST',body:{name:n,phone:p}}).then(function(r){S.emps=r.employees||[];flash(t('addedOk'));}).catch(function(x){S.err=x&&x.error==='bad_input'?t('errAdd'):t('errNet');render();});}
+ else if(a==='msgto'){S.msgTo=el.dataset.p;S.msgDraft='';S.err='';go('m_msg');}
+ else if(a==='rmemp'){if(!confirm(t('confirmRm')))return;api('employees/remove',{method:'POST',body:{phone:el.dataset.p}}).then(function(){return loadTeam();});}
+ else if(a==='sendmsg'){if(S.busy)return;var ta=document.getElementById('mt'),tx=(ta?ta.value:'').trim();S.msgDraft=tx;if(!tx)return;S.busy=true;S.err='';render();
+  api('messages',{method:'POST',body:{to:S.msgTo,text:tx}}).then(function(){S.busy=false;S.msgDraft='';return loadTeam().then(function(){S.screen='m_team';flash(t('msgSent'));});}).catch(function(){S.busy=false;S.err=t('errMsg');render();});}
+ else if(a==='msgwa'){var ta2=document.getElementById('mt'),tx2=(ta2?ta2.value:'').trim();window.open('https://wa.me/'+S.msgTo+(tx2?'?text='+encodeURIComponent(tx2):''),'_blank','noopener');}
+},true);
+setInterval(function(){if(S.live&&S.user&&!document.hidden){if(S.screen==='e_msg')loadMsgs();if(S.screen==='m_team')loadTeam();}},15000);
 
 })();
