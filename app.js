@@ -514,7 +514,7 @@ function dash(){
  var bars=se.pts.map(function(p,i){var hgt=Math.max(5,Math.round(p.v/mx*40));return '<div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%"><i style="display:block;width:100%;height:'+hgt+'px;border-radius:6px;background:'+(i===se.pts.length-1?'var(--lime)':'rgba(191,232,209,.28)')+'"></i>'+(se.days<=7?'<span class="muted" style="font-size:11px">'+dayL(p.at)+'</span>':'')+'</div>';}).join('');
  var lbl=se.days>7?'<div class="row between muted" style="font-size:11px;margin-top:-6px"><span>'+fmt(R.a)+'</span><span>'+fmt(R.b-DAY)+'</span></div>':'';
  var pc=function(i,k,n){return '<button class="pill'+(S.rng===i?' on':'')+'" data-act="setr" data-n="'+i+'">'+t(k)+'</button>';};
- var chips='<div class="chips" style="flex-wrap:wrap;overflow:visible">'+pc(7,'dr7')+pc(30,'dr30')+pc(365,'drY')+'<button class="pill'+(S.rng==='c'?' on':'')+'" data-act="opencal">📅 '+(S.rng==='c'&&S.rf?fmt(S.rf)+' – '+fmt(S.rt||S.rf):t('drC'))+'</button></div>';
+ var chips='<div class="chips cr" style="flex-wrap:nowrap;overflow-x:auto;gap:6px">'+pc(7,'dr7')+pc(30,'dr30')+pc(365,'drY')+'<button class="pill'+(S.rng==='c'?' on':'')+'" data-act="opencal">📅 '+(S.rng==='c'&&S.rf?fmt(S.rf)+' – '+fmt(S.rt||S.rf):t('drC'))+'</button></div>';
  var openN=cur.filter(function(u){return u.category==='stock'||u.category==='repairs';}).length;
  var tiles='<div class="grid2"><div class="card tile"><span class="muted small">'+t('tUpd')+'</span><b>'+cur.length+'</b></div><div class="card tile"><span class="muted small">'+t('tOpen')+'</span><b>'+openN+'</b></div></div>';
  var I=S.ins||{insights:[],silent:[]},ar=S.lang==='ar';
