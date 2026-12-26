@@ -303,7 +303,7 @@ var _tabs=tabs;tabs=function(items,cur){if(S.live){if(items===MT)items=LMT;else 
 S.emps=[];S.msgs=[];S.msgTo='all';S.msgDraft='';
 function tm(at){try{return new Date(at).toLocaleString(S.lang==='ar'?'ar-JO':'en-GB',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'});}catch(e){return '';}}
 function loadTeam(){return Promise.all([api('employees'),api('messages')]).then(function(r){S.emps=r[0].employees||[];S.msgs=r[1].messages||[];if(S.screen==='m_team')render();}).catch(function(){});}
-function loadMsgs(){return api('messages').then(function(r){S.msgs=r.messages||[];if(S.screen==='e_msg')render();}).catch(function(){});}
+function loadMsgs(){return api('messages').then(function(r){S.msgs=r.messages||[];if(S.screen==='e_msg'||S.screen==='e_home'||(S.screen==='e_chat'&&!S.pend&&!(document.getElementById('cq')||{}).value))render();}).catch(function(){});}
 function msgCard(m,mgr){var who=mgr?(t('toL')+': '+esc(m.to==='all'?t('allTeam'):m.toName||m.to)):(t('from')+': '+esc(m.from));
  return '<div class="card sm"><div class="muted small" style="display:flex;justify-content:space-between"><span>'+who+'</span><span>'+esc(tm(m.at))+'</span></div><div style="font-size:16px;line-height:1.7">'+esc(m.text)+'</div></div>';}
 V.m_team=function(){
@@ -322,7 +322,7 @@ V.m_msg=function(){var e=(S.emps||[]).filter(function(x){return x.phone===S.msgT
   '<div class="note">'+t('waNote')+'</div>'+(S.err?'<div style="color:var(--red);font-weight:600">'+S.err+'</div>':'')+'<div class="spacer"></div>'+
   '<button class="btn primary '+(S.busy?'disabled':'')+'" data-act="sendmsg">'+ic('send')+t('sendMsg')+'</button>'+(S.msgTo!=='all'?'<button class="btn secondary" data-act="msgwa">'+t('waOpen')+'</button>':'')+'</div>';};
 V.e_msg=function(){var l=(S.msgs||[]).map(function(m){return msgCard(m,false);}).join('')||'<div class="card sm" style="align-items:center;text-align:center;padding:24px"><span class="circle" style="background:var(--soft);border:0;color:var(--muted)">'+ic('inbox')+'</span><b>'+t('noMsg')+'</b><span class="muted small">'+t('noMsgD')+'</span></div>';
- return '<div class="scroll fade" style="padding-top:56px"><h1>'+t('tInbox')+'</h1>'+l+'</div>'+tabs(ET,'e_msg');};
+ return '<div class="scroll fade" style="padding-top:56px"><h1>'+t('tInbox')+'</h1>'+enableCard()+l+'</div>'+tabs(ET,'e_msg');};
 var _go2=go;go=function(s){if(S.live){S.err=(s==='m_team'||s==='m_msg')?'':S.err;if(s==='m_team')loadTeam();if(s==='e_msg'||s==='e_home')loadMsgs();}_go2(s);};
 function flash(m){S.toast=m;render();setTimeout(function(){S.toast='';var x=app.querySelector('.toast');if(x)x.remove();},3000);}
 app.addEventListener('click',function(e){if(!S.live)return;var el=e.target.closest('[data-act]');if(!el)return;var a=el.dataset.act;
@@ -341,7 +341,7 @@ setInterval(function(){if(S.live&&S.user&&!document.hidden){if(S.screen==='e_msg
 Object.assign(LTX_en,{invT:'Investigator',invD:'Checked automatically from your team\u2019s updates',invOk:'All clear. Nothing unusual found.',silentT:'Haven\u2019t sent anything today',remind:'Remind',reminded:'Reminder sent',remindTxt:'Reminder: please send today\u2019s update.',byEmpT:'Sales by employee (7 days)',byCatT:'Updates this week',sevH:'Important',sevM:'Check',cat:{sales:'Sales',stock:'Stock',repairs:'Repairs',other:'Other'}});
 Object.assign(LTX_ar,{invT:'المحقق',invD:'بيفحص تحديثات فريقك لحاله',invOk:'كل شي تمام. ما لقيت شي غريب.',silentT:'ما بعتوا شي اليوم',remind:'ذكّره',reminded:'انبعت التذكير',remindTxt:'تذكير: لا تنسى تبعت تحديث اليوم.',byEmpT:'المبيعات حسب الموظف (7 أيام)',byCatT:'تحديثات هالأسبوع',sevH:'مهم',sevM:'تحقق',cat:{sales:'مبيعات',stock:'مخزون',repairs:'صيانة',other:'أخرى'}});
 S.ins=null;
-var _refresh=refresh;refresh=function(q){return _refresh(q).then(function(){if(S.user&&S.user.role==='manager'){return api('insights').then(function(r){S.ins=r;if(S.screen==='m_home')render();}).catch(function(){});}});};
+var _refresh=refresh;refresh=function(q){return _refresh(q).then(function(){if(S.user&&S.user.role==='manager'){return api('insights').then(function(r){S.ins=r;if(S.screen==='m_home')render();notifyCheck();}).catch(function(){});}});};
 function insBlock(){var I=S.ins;if(!I)return '';var ar=S.lang==='ar';
  var cards=(I.insights||[]).map(function(i){var hi=i.sev==='high';return '<div class="card sm" style="gap:6px;border-inline-start:5px solid '+(hi?'var(--red)':'var(--amber)')+'"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+esc(ar?i.title_ar:i.title_en)+'</b><span class="tag '+(hi?'':'amber')+'" style="'+(hi?'background:var(--red);color:#fff':'')+'">'+t(hi?'sevH':'sevM')+'</span></div><div class="muted small" style="line-height:1.6">'+esc(ar?i.why_ar:i.why_en)+'</div></div>';}).join('')||'<div class="card sm" style="flex-direction:row;align-items:center;gap:10px"><span class="circle" style="background:var(--lime);border:0;color:var(--forest)">'+ic('check')+'</span><span>'+t('invOk')+'</span></div>';
  var silent=(I.silent||[]).length?'<div class="card sm" style="gap:10px"><b>'+t('silentT')+'</b>'+I.silent.map(function(e){return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>'+esc(e.name)+'</span><button class="pill on" style="padding:6px 14px;font-size:13px" data-act="remind" data-p="'+esc(e.phone)+'">'+t('remind')+'</button></div>';}).join('')+'</div>':'';
@@ -351,10 +351,138 @@ function insBlock(){var I=S.ins;if(!I)return '';var ar=S.lang==='ar';
  return '<div class="sec"><h2>'+t('invT')+'</h2></div><div class="muted small" style="margin-top:-8px">'+t('invD')+'</div>'+cards+silent+emp+cats;}
 var _mh=LV.m_home;LV.m_home=function(){var h=_mh();return h.replace('<button class="card ai" data-go="m_brief"',insBlock()+'<button class="card ai" data-go="m_brief"');};
 function chartHtml(ser){if(!ser||!ser.length)return '';var mx=Math.max.apply(null,ser.map(function(d){return d.v;}).concat([1])),dn=S.lang==='ar'?['ح','ن','ث','ر','خ','ج','س']:['S','M','T','W','T','F','S'];
- return '<div style="display:flex;align-items:flex-end;gap:6px;height:84px;margin-top:12px">'+ser.map(function(d,i){return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%"><div style="width:100%;border-radius:5px;background:'+(i===ser.length-1?'var(--lime)':'#9fb8aa')+';height:'+Math.max(4,Math.round(d.v/mx*60))+'px"></div><span style="font-size:10px;opacity:.7">'+dn[new Date(d.at).getDay()]+'</span></div>';}).join('')+'</div>';}
+ return '<div style="display:flex;align-items:flex-end;gap:6px;height:84px;margin-top:12px">'+ser.map(function(d,i){return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%"><div style="width:100%;border-radius:5px;background:'+(i===ser.length-1?'var(--surface)':'#9fb8aa')+';height:'+Math.max(4,Math.round(d.v/mx*60))+'px"></div><span style="font-size:10px;opacity:.7">'+dn[new Date(d.at).getDay()]+'</span></div>';}).join('')+'</div>';}
 var _ask2=ask;ask=function(x){x=(x||'').trim();if(!x)return;if(!S.live)return _ask2(x);S.chat.push({x:esc(x)});S.chat.push({ai:1,x:'…'});render();var idx=S.chat.length-1;
  api('ask',{method:'POST',body:{q:x,lang:S.lang}}).then(function(r){S.chat[idx].x=esc(r.answer)+chartHtml(r.chart);render();}).catch(function(){S.chat[idx].x=t('errNet');render();});};
 app.addEventListener('click',function(e){if(!S.live)return;var el=e.target.closest('[data-act=remind]');if(!el)return;
  api('messages',{method:'POST',body:{to:el.dataset.p,text:t('remindTxt')}}).then(function(){el.textContent='✓ '+t('reminded');el.disabled=true;}).catch(function(){});},true);
+
+
+/* ---- v3: bell + notifications, employee home, WhatsApp-style chat, simulated call ---- */
+IC.bell='<path d="M6 9a6 6 0 0112 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 004 0"/>';
+Object.assign(LTX_en,{tChat:'Chat',notifT:'Notifications',notifEnable:'Turn on browser notifications',notifOn:'Browser notifications are on ✓',notifNo:'This browser does not support notifications',notifDenied:'Notifications are blocked in your browser settings',notifNone:'Nothing new right now',newNotif:'New notification',
+ sentToday:'You sent today\u2019s update ✓',notSent:'You haven\u2019t sent anything today',lateRem:'Reminder: don\u2019t forget today\u2019s update',eUpdN:'updates today',tasksT:'Today\u2019s tasks',tkSales:'Send today\u2019s sales',tkStock:'Report stock status',fromMgr:'Message from your manager',
+ sendInChat:'Send an update in chat',voiceNote:'Record a voice update',weekT:'Your sales, last 7 days',waSub:'online · WhatsApp-style demo',waPh:'Type a message',waOk:'Recorded',waEmpty:'Send your first update, for example: \u201csold 40 pieces today\u201d.',waRec:'Listening…',
+ callCardT:'Unsheet calls you',callCardD:'Demo: hear the morning report as a phone call',calling2:'Unsheet is calling…',callSim:'Simulated call for the demo',accept:'Answer',decline:'Decline',endC:'End call',urgent:'Urgent alert. ',askCall:'Call',
+ sugL0:'Why are sales down?',sugL1:'What is low on stock?',sugL2:'Who has not sent anything today?',sugL3:'What matters most today?',askGreet:'Ask me anything about your numbers. I also message you on my own when I spot something.',you:'You',mgrName:'Manager'});
+Object.assign(LTX_ar,{tChat:'المحادثة',notifT:'الإشعارات',notifEnable:'فعّل إشعارات المتصفح',notifOn:'إشعارات المتصفح شغّالة ✓',notifNo:'هالمتصفح ما بيدعم الإشعارات',notifDenied:'الإشعارات مقفلة من إعدادات المتصفح',notifNone:'ما في شي جديد هلأ',newNotif:'إشعار جديد',
+ sentToday:'بعتّ تحديث اليوم ✓',notSent:'لسا ما بعتّ شي اليوم',lateRem:'تذكير: لا تنسى تبعت تحديث اليوم',eUpdN:'تحديثات اليوم',tasksT:'مهام اليوم',tkSales:'ابعت مبيعات اليوم',tkStock:'بلّغ عن حالة المخزون',fromMgr:'رسالة من مديرك',
+ sendInChat:'ابعت تحديث بالمحادثة',voiceNote:'سجّل تحديث صوتي',weekT:'مبيعاتك آخر 7 أيام',waSub:'متصل · نسخة تجريبية بشكل واتساب',waPh:'اكتب رسالة',waOk:'انسجلت',waEmpty:'ابعت أول تحديث، مثلاً: «بعنا اليوم ٤٠ قطعة».',waRec:'عم بسمعك…',
+ callCardT:'Unsheet بيتصل فيك',callCardD:'ديمو: اسمع ملخص الصبح كمكالمة',calling2:'Unsheet عم بتصل فيك…',callSim:'مكالمة تمثيلية للديمو',accept:'رد',decline:'رفض',endC:'إنهاء',urgent:'تنبيه عاجل. ',askCall:'اتصال',
+ sugL0:'ليش المبيعات نازلة؟',sugL1:'شو الناقص بالمخزون؟',sugL2:'مين ما بعت اليوم؟',sugL3:'شو أهم شي اليوم؟',askGreet:'اسألني عن أرقامك. وكمان برسلك لحالي لما ألاحظ شي.',you:'أنت',mgrName:'المدير'});
+function lsGet(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+function dkey(id){return id+':'+new Date().toDateString();}
+function unread(){if(!S.user)return 0;
+ if(S.user.role==='manager'){var seen=lsGet('unsheet_seen_ins',[]);return ((S.ins&&S.ins.insights)||[]).filter(function(i){return seen.indexOf(dkey(i.id))<0;}).length;}
+ var ts=lsGet('unsheet_seen_msg',0);return (S.msgs||[]).filter(function(m){return m.at>ts;}).length;}
+function markSeen(){if(!S.user)return;if(S.user.role==='manager'){lsSet('unsheet_seen_ins',((S.ins&&S.ins.insights)||[]).map(function(i){return dkey(i.id);}));}else lsSet('unsheet_seen_msg',Date.now());S.lastUn=0;}
+function bell(){var n=unread();return '<button class="bellb" data-act="bell" aria-label="'+t('notifT')+'">'+ic('bell')+(n?'<b class="bdg">'+n+'</b>':'')+'</button>';}
+function withBell(h){return h.replace('<div class="hero">','<div class="hero hb">'+bell());}
+function notifBody(){if(S.user.role==='manager'){var i=((S.ins&&S.ins.insights)||[])[0];return i?(S.lang==='ar'?i.title_ar:i.title_en):'';}var m=(S.msgs||[])[0];return m?(m.from+': '+m.text):'';}
+function toast(m){var x=document.createElement('div');x.className='toast';x.textContent=m;app.appendChild(x);setTimeout(function(){if(x.parentNode)x.remove();},3000);}
+function notifyCheck(){if(!S.user)return;var n=unread();
+ if(S.lastUn!==undefined&&n>S.lastUn){toast(t('newNotif')+': '+notifBody());try{if(navigator.vibrate)navigator.vibrate(200);}catch(e){}
+  try{if(window.Notification&&Notification.permission==='granted')new Notification('Unsheet',{body:notifBody(),tag:'unsheet'});}catch(e){}}
+ S.lastUn=n;}
+function notifState(){if(!window.Notification)return t('notifNo');if(Notification.permission==='granted')return t('notifOn');if(Notification.permission==='denied')return t('notifDenied');return '';}
+function enableCard(){var st=notifState();return st?'<div class="card sm" style="font-size:14px">'+st+'</div>':'<button class="btn secondary" data-act="enablenotif">'+ic('bell')+t('notifEnable')+'</button>';}
+function dstart(){var d=new Date();d.setHours(0,0,0,0);return d.getTime();}
+function hm(at){try{return new Date(at).toLocaleTimeString(S.lang==='ar'?'ar-JO':'en-GB',{hour:'2-digit',minute:'2-digit'});}catch(e){return '';}}
+
+/* employee home */
+LV.e_home=V.e_home=function(){if(!S.user)return _V.e_home();
+ var ups=S.data.updates||[],t0=dstart(),td=ups.filter(function(u){return u.at>=t0;}),sum=td.reduce(function(s,u){return s+(u.cash||0);},0),sent=td.length>0,late=!sent&&new Date().getHours()>=14;
+ var has=function(c){return td.some(function(u){return u.category===c;});};
+ var tk=[['sales','tkSales'],['stock','tkStock']].map(function(x){var d=has(x[0]);return '<div style="display:flex;align-items:center;gap:10px"><span class="circle" style="width:28px;height:28px;border:0;background:'+(d?'var(--lime)':'var(--soft)')+';color:var(--forest)">'+(d?ic('check'):'')+'</span><span style="'+(d?'text-decoration:line-through;color:var(--muted)':'')+'">'+t(x[1])+'</span></div>';}).join('');
+ var bars=dayBars(),mx=Math.max.apply(null,bars.map(function(b){return b.v;}).concat([1])),dn=S.lang==='ar'?['ح','ن','ث','ر','خ','ج','س']:['S','M','T','W','T','F','S'];
+ var chart=bars.map(function(b,i){return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px"><div style="display:flex;align-items:flex-end;height:70px"><i style="width:16px;height:'+Math.max(4,Math.round(b.v/mx*100))+'%;background:'+(i===6?'var(--surface)':'#9fb8aa')+';border-radius:5px"></i></div><span class="muted small">'+dn[b.d.getDay()]+'</span></div>';}).join('');
+ var m=(S.msgs||[])[0];
+ var h='<div class="hero"><div class="row"><div class="avatar">'+esc(S.user.name.charAt(0).toUpperCase())+'</div><div class="grow"><div class="h-greet">'+t('gm')+', '+esc(S.user.name)+'</div><div class="muted small">'+(sent?t('sentToday'):t('notSent'))+'</div></div></div></div>'+
+ '<div class="scroll fade"><div class="card dk"><span class="muted">'+t('today')+'</span><div class="big">'+money(sum)+'</div><span class="muted small">'+td.length+' '+t('eUpdN')+'</span></div>'+
+ (late?'<div class="card sm" style="border-inline-start:5px solid var(--amber)"><b>'+t('lateRem')+'</b></div>':'')+
+ (m?'<button class="card sm" data-go="e_msg" style="text-align:start;gap:4px"><span class="muted small">'+t('fromMgr')+' · '+esc(m.from)+' · '+esc(tm(m.at))+'</span><span style="font-size:16px;line-height:1.6">'+esc(m.text)+'</span></button>':'')+
+ '<button class="btn primary" data-go="e_chat">'+ic('msg')+t('sendInChat')+'</button><button class="btn secondary" data-go="e_rec">'+ic('mic')+t('voiceNote')+'</button>'+
+ '<div class="card sm" style="gap:12px"><b>'+t('tasksT')+'</b>'+tk+'</div>'+
+ '<div class="card sm"><b>'+t('weekT')+'</b><div class="row" style="align-items:flex-end;gap:4px">'+chart+'</div></div>'+
+ '<div class="sec"><h2>'+t('yourtoday')+'</h2><button class="link" data-go="e_upd">'+t('seeall')+'</button></div>'+(ups.slice(0,3).map(lupd).join('')||empty2())+'</div>'+tabs(ET,'e_home');
+ return withBell(h);};
+
+/* manager home: bell + call card */
+(function(){var _mh2=LV.m_home;LV.m_home=V.m_home=function(){if(!S.user)return _V.m_home();var h=_mh2();
+ var card='<button class="card ai" data-act="startcall" style="background:#fff;border:1px solid var(--line);text-align:start"><span class="circle" style="background:var(--lime);border:0;color:var(--forest)">'+ic('phone')+'</span><span class="grow"><b>'+t('callCardT')+'</b><div class="muted small">'+t('callCardD')+'</div></span></button>';
+ h=h.replace('<div class="sec"><h2>'+t('latest')+'</h2>',card+'<div class="sec"><h2>'+t('latest')+'</h2>');return withBell(h);};})();
+
+/* notifications (manager) */
+V.m_notif=function(){var I=S.ins||{insights:[],silent:[]},ar=S.lang==='ar';
+ var cards=(I.insights||[]).map(function(i){var hi=i.sev==='high';return '<div class="card sm" style="gap:6px;border-inline-start:5px solid '+(hi?'var(--red)':'var(--amber)')+'"><b>'+esc(ar?i.title_ar:i.title_en)+'</b><div class="muted small" style="line-height:1.6">'+esc(ar?i.why_ar:i.why_en)+'</div></div>';}).join('');
+ var si=(I.silent||[]).map(function(e){return '<div class="card sm"><b>'+esc(e.name)+'</b><span class="muted small">'+t('silentT')+'</span></div>';}).join('');
+ return '<div class="scroll fade" style="padding-top:56px">'+backHdr(t('notifT'),'m_home')+enableCard()+(cards+si||'<div class="card sm" style="text-align:center;padding:24px">'+t('notifNone')+'</div>')+'</div>'+tabs(MT,'m_home');};
+
+/* manager ask: WhatsApp-style, proactive alerts, call button */
+(function(){var _va=V.m_ask;V.m_ask=function(){if(!(S.live&&S.user))return _va();
+ if(!S.chat.length||S.chat[0].x==='hello'){S.chat=[{ai:1,x:esc(t('askGreet'))}];((S.ins&&S.ins.insights)||[]).slice(0,2).forEach(function(i){S.chat.push({ai:1,al:1,x:'⚠ <b>'+esc(S.lang==='ar'?i.title_ar:i.title_en)+'</b><br>'+esc(S.lang==='ar'?i.why_ar:i.why_en)});});}
+ var msgs=S.chat.map(function(m){return m.ai?'<div class="wb in'+(m.al?' al':'')+'"><span class="nm">Unsheet</span>'+m.x+'</div>':'<div class="wb out">'+m.x+'</div>';}).join('');
+ var sug=[0,1,2,3].map(function(i){return '<button class="pill" data-act="lsug" data-i="'+i+'">'+t('sugL'+i)+'</button>';}).join('');
+ return '<div class="wahdr"><div class="avatar">U</div><div class="grow"><b>Unsheet</b><div class="s">'+t('waSub')+'</div></div><button class="circle" data-act="startcall" aria-label="'+t('askCall')+'" style="background:var(--elev);border:0;color:#fff">'+ic('phone')+'</button></div>'+
+ '<div class="scroll wa" id="chat">'+msgs+'<div class="chips wrap">'+sug+'</div></div><div class="inputbar"><input id="q" placeholder="'+t('askPh')+'"><button class="send" data-act="sendq" aria-label="send">'+ic('send','flip')+'</button><button class="mic" aria-label="mic" data-act="qmic">'+ic('mic')+'</button></div>'+tabs(MT,'m_ask');};})();
+
+/* employee chat (WhatsApp-style) */
+S.pend=null;
+function wv(n){var o='',i,h=[8,16,10,22,14,24,9,18,12,20,8,15];for(i=0;i<12;i++)o+='<i style="height:'+h[(i+n)%12]+'px"></i>';return '<div class="wv">'+o+'</div>';}
+function outBubble(txt,src,at){var secs=Math.max(3,Math.min(59,Math.round(txt.length/6)));
+ return '<div class="wb out">'+(src==='voice'?'<div class="vn"><span class="ic">'+ic('play')+'</span>'+wv(txt.length)+'<span>0:'+('0'+secs).slice(-2)+'</span></div>':'')+esc(txt)+'<span class="tm">'+hm(at)+' ✓✓</span></div>';}
+V.e_chat=function(){var items=[];
+ (S.data.updates||[]).forEach(function(u){items.push({at:u.at,k:'o',u:u});items.push({at:u.at+1,k:'r',u:u});});
+ (S.msgs||[]).forEach(function(m){items.push({at:m.at,k:'i',m:m});});
+ items.sort(function(a,b){return a.at-b.at;});
+ var ar=S.lang==='ar',html=items.map(function(x){
+  if(x.k==='o')return outBubble(x.u.raw||x.u.summary,x.u.source,x.at);
+  if(x.k==='r')return '<div class="wb in"><span class="nm">Unsheet</span>✓ '+t('waOk')+': '+esc((ar?x.u.title_ar:x.u.title_en)||x.u.summary)+(x.u.cash?' · '+money(x.u.cash):'')+'<span class="tm">'+hm(x.at)+'</span></div>';
+  return '<div class="wb in"><span class="nm">'+esc(x.m.from)+'</span>'+esc(x.m.text)+'<span class="tm">'+hm(x.m.at)+'</span></div>';}).join('');
+ if(S.pend)html+=outBubble(S.pend.txt,S.pend.src,S.pend.at)+'<div class="wb in"><span class="nm">Unsheet</span><span class="dots"><i></i><i></i><i></i></span></div>';
+ if(!html)html='<div class="wb in">'+t('waEmpty')+'</div>';
+ return '<div class="wahdr"><div class="avatar">U</div><div class="grow"><b>Unsheet</b><div class="s">'+t('waSub')+'</div></div></div><div class="scroll wa" id="wachat">'+html+'</div>'+
+  '<div class="inputbar"><input id="cq" placeholder="'+(S.crec?t('waRec'):t('waPh'))+'" autocomplete="off"><button class="send" data-act="csend" aria-label="send">'+ic('send','flip')+'</button><button class="mic'+(S.crec?' rec':'')+'" data-act="cmic" aria-label="mic">'+ic('mic')+'</button></div>'+tabs(ET,'e_chat');};
+function listenOnce(cb,done){var SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){flash(t('recOff'));return null;}
+ var r=new SR();r.lang=S.lang==='ar'?'ar-JO':'en-US';r.interimResults=false;r.continuous=false;
+ r.onresult=function(e){var s='';for(var i=0;i<e.results.length;i++)s+=e.results[i][0].transcript;cb(s);};
+ r.onerror=function(e){if(e.error==='not-allowed'||e.error==='service-not-allowed')flash(t('recDenied'));done();};r.onend=done;
+ try{r.start();}catch(x){done();return null;}return r;}
+function chatSend(){var inp=document.getElementById('cq'),txt=inp?(inp.value||'').trim():'';if(!txt||S.pend)return;var src=S.cvoice?'voice':'text';S.cvoice=false;S.pend={txt:txt,src:src,at:Date.now()};render();
+ api('updates',{method:'POST',body:{text:txt,source:src}}).then(function(){return new Promise(function(ok){setTimeout(ok,900);});}).then(function(){return refresh(true);}).then(function(){S.pend=null;render();}).catch(function(){S.pend=null;flash(t('errNet'));});}
+
+/* simulated phone call from Unsheet to the manager */
+var ringT=null,actx=null;
+function ringStart(){try{actx=new (window.AudioContext||window.webkitAudioContext)();var beep=function(){if(!actx)return;var o=actx.createOscillator(),g=actx.createGain();o.frequency.value=480;g.gain.value=.08;o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+.4);};beep();ringT=setInterval(beep,1400);}catch(e){}try{if(navigator.vibrate)navigator.vibrate([400,300,400,300,400]);}catch(e){}}
+function ringStop(){clearInterval(ringT);ringT=null;try{if(actx)actx.close();}catch(e){}actx=null;try{if(navigator.vibrate)navigator.vibrate(0);}catch(e){}}
+function callText(){var top=((S.ins&&S.ins.insights)||[])[0],ar=S.lang==='ar',pre='';if(top&&top.sev==='high')pre=t('urgent')+(ar?top.title_ar+'. '+top.why_ar:top.title_en+'. '+top.why_en)+' ';return pre+(S.cbrief||'');}
+function callOverlay(){if(!S.lcall)return '';var ar=S.lang==='ar';
+ if(S.lcall==='ring')return '<div class="callov"><div class="avatar ringav">U</div><h2>Unsheet</h2><div class="muted" style="color:var(--muted-d)">'+t('calling2')+'</div><div class="muted small" style="color:var(--muted-d)">'+t('callSim')+'</div><div class="btns"><button class="cbtn r" data-act="endc" aria-label="'+t('decline')+'">'+ic('phone')+'</button><button class="cbtn g" data-act="ansc" aria-label="'+t('accept')+'">'+ic('phone')+'</button></div></div>';
+ return '<div class="callov"><div class="avatar">U</div><h2>Unsheet</h2><div class="muted" id="ct" style="color:var(--muted-d)">0:00</div><div class="cap">'+esc(callText())+'</div><div class="btns"><button class="cbtn r" data-act="endc" aria-label="'+t('endC')+'">'+ic('phone')+'</button></div></div>';}
+var _render3=render;render=function(){_render3();
+ if(S.screen==='e_chat'){var c=document.getElementById('wachat');if(c)c.scrollTop=c.scrollHeight;var q=document.getElementById('cq');if(q)q.addEventListener('keydown',function(e){if(e.key==='Enter')chatSend();});}
+ if(S.lcall)app.insertAdjacentHTML('beforeend',callOverlay());};
+function endCall(){ringStop();clearInterval(S.ctT);try{speechSynthesis.cancel();}catch(e){}S.lcall=null;render();}
+
+/* wiring */
+LET=[['e_home','home','home'],['e_chat','msg','tChat'],['e_upd','list','myupd'],['e_pro','user','profile']];
+var _go3=go;go=function(s){if(S.live&&S.user){if(s==='e_msg'||s==='m_notif'){markSeen();}if(s==='e_chat')loadMsgs();if(s==='e_msg'||s==='e_chat'||s==='e_home')loadMsgs();}_go3(s);};
+app.addEventListener('click',function(e){if(!S.live)return;var el=e.target.closest('[data-act]');if(!el)return;var a=el.dataset.act;
+ if(a==='bell'){try{if(window.Notification&&Notification.permission==='default')Notification.requestPermission();}catch(x){}go(S.user.role==='manager'?'m_notif':'e_msg');}
+ else if(a==='enablenotif'){try{Notification.requestPermission().then(function(){render();});}catch(x){}}
+ else if(a==='csend')chatSend();
+ else if(a==='cmic'){if(S.crec)return;S.crec=listenOnce(function(txt){var q=document.getElementById('cq');if(q)q.value=txt;S.cvoice=true;},function(){S.crec=null;var v=(document.getElementById('cq')||{}).value;render();var q=document.getElementById('cq');if(q&&v)q.value=v;});render();}
+ else if(a==='lsug'){ask(t('sugL'+el.dataset.i));}
+ else if(a==='qmic'){listenOnce(function(txt){ask(txt);},function(){});}
+ else if(a==='startcall'){S.lcall='ring';S.cbrief='';api('briefing?lang='+S.lang).then(function(r){S.cbrief=r.text;}).catch(function(){});ringStart();render();}
+ else if(a==='ansc'){ringStop();S.lcall='talk';var t0=Date.now();render();clearInterval(S.ctT);S.ctT=setInterval(function(){var s=Math.floor((Date.now()-t0)/1000),x=document.getElementById('ct');if(x)x.textContent=Math.floor(s/60)+':'+('0'+s%60).slice(-2);},1000);
+  try{var u=new SpeechSynthesisUtterance(callText());u.lang=S.lang==='ar'?'ar-SA':'en-US';u.onend=function(){};speechSynthesis.cancel();speechSynthesis.speak(u);}catch(x){}}
+ else if(a==='endc')endCall();
+},true);
+setInterval(function(){if(!(S.live&&S.token&&S.user&&!document.hidden))return;
+ if(S.user.role==='employee')api('messages').then(function(r){var n=(r.messages||[]).length;var ch=n!==(S.msgs||[]).length;S.msgs=r.messages||[];notifyCheck();if(ch&&(S.screen==='e_home'||S.screen==='e_msg'||(S.screen==='e_chat'&&!S.pend&&!(document.getElementById('cq')||{}).value)))render();}).catch(function(){});
+ else notifyCheck();},12000);
+setTimeout(function(){if(S.live&&S.user&&S.user.role==='employee')loadMsgs().then(function(){S.lastUn=unread();});else if(S.live&&S.user)S.lastUn=unread();},2500);
 
 })();
